@@ -46,6 +46,7 @@ The decision is made by `decideSeed` in `src/seed.ts` using three facts: how man
 Consequences:
 
 - **Pointing the server at your own Neo4j** with its own `Movie` data never overwrites it. Set `SEED=false` to be explicit.
+- **Introspection skips seeding.** With `SCHEMA_INTROSPECT=true`, `SEED` is ignored (forced off), so the Movies seed is never loaded into a graph you introspect ([configuration](configuration.md#introspect-an-existing-graph)).
 - **To ship an updated seed, bump `// seed-version`.** Existing databases reload it on the next start.
 - A database seeded before versioning existed (4 movies, no marker) is treated as foreign and is not upgraded. Reset it with `docker compose down -v`.
 - Changing the file without bumping the version does nothing on a database that already has the marker.

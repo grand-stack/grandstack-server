@@ -33,9 +33,9 @@
 <text x="771" y="44.5" font-size="13" font-weight="700" text-anchor="middle" fill="#ffffff">4</text>
 <rect x="28" y="250" width="215" height="118" rx="8" fill="#e1f5ee" stroke="#0b8a6a" stroke-width="1.5"/>
 <text x="135.5" y="272" font-size="14.5" font-weight="650" text-anchor="middle" fill="#0f2233">Build schema</text>
-<text x="135.5" y="292.5" font-size="12.5" font-weight="400" text-anchor="middle" fill="#475569">schema file plus extras;</text>
-<text x="135.5" y="309.0" font-size="12.5" font-weight="400" text-anchor="middle" fill="#475569">with AUTH_* set, tokens</text>
-<text x="135.5" y="325.5" font-size="12.5" font-weight="400" text-anchor="middle" fill="#475569">are verified via the JWKS</text>
+<text x="135.5" y="292.5" font-size="12.5" font-weight="400" text-anchor="middle" fill="#475569">file, saved, or introspected;</text>
+<text x="135.5" y="309.0" font-size="12.5" font-weight="400" text-anchor="middle" fill="#475569">plus extras; with AUTH_*</text>
+<text x="135.5" y="325.5" font-size="12.5" font-weight="400" text-anchor="middle" fill="#475569">tokens verified via JWKS</text>
 <circle cx="42" cy="250" r="11" fill="#0a6190"/>
 <text x="42" y="254.5" font-size="13" font-weight="700" text-anchor="middle" fill="#ffffff">5</text>
 <text x="135.5" y="388" font-size="12" font-weight="400" text-anchor="middle" fill="#b42318">schema mistakes show up here</text>

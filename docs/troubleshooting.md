@@ -50,6 +50,16 @@ Errors we actually hit while building this, with causes and fixes.
 | `typeDefs must contain \`@link\` schema extension to be used with Apollo Federation` | `FEDERATION=true` but no `extend schema @link(url: "https://specs.apollo.dev/federation/v2.0", import: ["@key"])` in the schema. Add it through `SCHEMA_EXTRA_PATHS` |
 | `doc.definitions is not iterable` at startup with `FEDERATION=true` | `@apollo/subgraph` 2.15.1 is incompatible with `@neo4j/graphql` 7.6.4. This repo pins 2.14.4 with `overrides` in `package.json`; keep that when you update dependencies |
 
+## Schema and introspection
+
+| Symptom | Cause and fix |
+| --- | --- |
+| Introspection takes a long time (tens of seconds) | Expected on a large graph: `@neo4j/introspector` scans it (a 3s delay per relationship type, then a full scan). Save the result with `SCHEMA_OUT` so later starts reuse it; `SCHEMA_INTROSPECT_FORCE=true` re-introspects. |
+| `SEED` or `REFRESH_COUNTS` set but no effect | They are ignored while `SCHEMA_INTROSPECT=true` (a graph you introspect is not one the server built). The log says `SEED/REFRESH_COUNTS are ignored while introspecting`. |
+| A property is missing from the generated schema | It has mixed types across the graph; `@neo4j/introspector` drops mixed-type properties. Store one type, or add the field by hand. |
+| The generated schema will not load (a schema error at startup) | An introspected schema is a starting point; review and fix it, then point `SCHEMA_PATH` at the corrected file. |
+| Install warns about a `neo4j-driver` peer dependency | Harmless: `@neo4j/introspector` declares `neo4j-driver@^5.8.0` but the server uses 6.x and passes its own driver session. The version is pinned with an `overrides` entry in `package.json`. |
+
 ## From a browser
 
 | Symptom | Cause and fix |

@@ -86,6 +86,7 @@ Deleting a node also deletes its relationships (it detaches), but the nodes at t
 - If the refresh itself fails, the error is logged and the mutation result is returned unchanged.
 - It recalculates for **all** people on each mutation. That is fine at this size (a few hundred people); for a large graph, change `REFRESH_COUNTS_CYPHER` in `src/counts.ts` to touch only affected nodes, or set `REFRESH_COUNTS=false` if you have no derived values.
 - It applies to every client: the web app, `curl`, or an agent.
+- **Off while introspecting.** With `SCHEMA_INTROSPECT=true`, `REFRESH_COUNTS` is forced off, so the plugin does not run (a graph you introspect is not one this server built).
 - **The mutation's own response is built before the refresh.** Counts selected inside a mutation result can be `null` (a new person) or one step behind. Read them with a query after the mutation. The web app refetches, so it always shows the refreshed values.
 
 ## Trying it

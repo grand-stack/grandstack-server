@@ -2,6 +2,8 @@
 
 The schema file, `schema/schema.graphql`, is the whole API. This page explains the pieces `@neo4j/graphql` v7 understands and the rules that tripped us up. For a list of what the current schema contains see the generated [schema reference](schema-reference.md).
 
+> **Already have a graph?** You do not have to write the schema by hand: `SCHEMA_INTROSPECT=true` generates it from your graph with `@neo4j/introspector` ([configuration](configuration.md#introspect-an-existing-graph)). The result is a starting point, not a finished schema: mixed-type properties are dropped and it has no descriptions, so review and edit it.
+
 ## Node types
 
 A type stored as nodes in Neo4j needs the `@node` directive in v7:

@@ -1,6 +1,6 @@
 # Configuration
 
-The server is configured only through environment variables (read once at startup by `src/config.ts`) and two mounted files: the schema and the seed.
+The server is configured only through environment variables (read once at startup by `src/config.ts`), plus a schema (a file you mount, or generated from your graph by introspection) and the seed.
 
 > **Where to run this.** Commands on this page that start with `npm`, `node` or `docker build` run inside a clone of this repository: `git clone https://github.com/grand-stack/grandstack-server`, then `cd grandstack-server` (Node 22 or later; run `npm ci` once). Commands that need the running stack use the `grandstack` repository's compose files: see the [quickstart](https://www.grandstack.ai/quickstart/).
 
@@ -16,7 +16,10 @@ The server is configured only through environment variables (read once at startu
 | `MODEL` | `movies` | no | Which model runs: `movies` (built in) or the name of a folder under `MODELS_DIR`. **Only one model runs.** Sets the defaults for the schema, setup Cypher, seed, probe label and counts plugin; any variable below still wins. See [models](#models). |
 | `MODELS_DIR` | `models` | no | Where model folders are looked up. In the image this is relative to `/app`. |
 | `READ_ONLY` | `false` | no | `true` generates no create, update or delete mutations for any `@node` type. See [read-only](#read-only). |
-| `SCHEMA_PATH` | the model's schema (`schema/schema.graphql` for Movies) | no | GraphQL schema file. In the image this is relative to `/app`. |
+| `SCHEMA_PATH` | the model's schema (`schema/schema.graphql` for Movies) | no | GraphQL schema file. In the image this is relative to `/app`; it may also be any full path to a mounted file. |
+| `SCHEMA_INTROSPECT` | `false` | no | `true` builds the schema from the live graph with `@neo4j/introspector` instead of reading `SCHEMA_PATH`. Seeding and the counts refresh are off while introspecting. See [introspect an existing graph](#introspect-an-existing-graph). |
+| `SCHEMA_OUT` | none | no | Full path to write a generated schema to. With `SCHEMA_INTROSPECT=true`, an existing file is reused instead of re-introspecting. Mount it so it survives `--rm`. |
+| `SCHEMA_INTROSPECT_FORCE` | `false` | no | `true` re-introspects and overwrites `SCHEMA_OUT` even when it exists. |
 | `SEED` | `true` if the model has a seed | no | `false` disables seeding entirely. `true` for a model with no seed is an error. |
 | `SEED_PATH` | the model's seed (`seed/movies.cypher` for Movies) | no | Seed Cypher file ([format and rules](seeding.md)). |
 | `SEED_PROBE_LABEL` | the model's (`Movie` for Movies) | no | Node label used to detect existing data. Set it to your main entity's label. Letters, digits and underscore only. |
@@ -85,6 +88,29 @@ docker run --rm -p 4000:4000 \
 ```
 
 (Under Podman on macOS add `:z` to the mount options if SELinux relabeling is needed.)
+
+`SCHEMA_PATH` may point at a file anywhere in the image, not just the model's default path, for example `-e SCHEMA_PATH=/app/my-schema.graphql -v "$PWD/my-schema.graphql:/app/my-schema.graphql:ro"`.
+
+## Introspect an existing graph
+
+If you already have a Neo4j graph and do not have a schema file, let the server generate one from the graph. Set `SCHEMA_INTROSPECT=true`; the server builds the type definitions from your data with [`@neo4j/introspector`](https://www.npmjs.com/package/@neo4j/introspector) and serves them.
+
+Introspection is a one-time step and is slow on a large graph (it scans it), so save the result with `SCHEMA_OUT` and reuse it. Mount the path so it survives `--rm`:
+
+```sh
+docker run --rm -p 4000:4000 \
+  -e NEO4J_URI=bolt://host.docker.internal:7687 -e NEO4J_PASSWORD=secret \
+  -e SCHEMA_INTROSPECT=true -e SCHEMA_OUT=/app/schema.graphql \
+  -v "$PWD/generated-schema.graphql:/app/schema.graphql" \
+  grandstack-server:local
+```
+
+- **First start** introspects the graph, writes the schema to `SCHEMA_OUT`, and serves it.
+- **Next start** finds `SCHEMA_OUT` and reuses it, so it does not introspect again. Set `SCHEMA_INTROSPECT_FORCE=true` to re-introspect and overwrite it.
+- **No `SCHEMA_OUT`** introspects on every start (nothing is saved).
+- The generated schema is a starting point: properties with mixed types across the graph are dropped, and it has no field descriptions. Review it, edit it by hand, then point `SCHEMA_PATH` at it.
+- **Seeding and the counts refresh are off while introspecting** (`SEED` and `REFRESH_COUNTS` are ignored, even if set), because a graph you introspect is not one this server built, so your data is left as it is.
+- `SCHEMA_EXTRA_PATHS` still applies, so you can add `@authentication`/`@authorization` rules on top of the generated schema.
 
 ## Running locally without Docker
 

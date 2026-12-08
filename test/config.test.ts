@@ -84,3 +84,24 @@ describe("federation setting", () => {
     expect(loadConfig({ ...base, FEDERATION: "false" }).federation).toBe(false);
   });
 });
+
+describe("introspection settings", () => {
+  const base = { NEO4J_URI: "a", NEO4J_PASSWORD: "b" };
+  it("is off by default; SCHEMA_OUT and the force flag are absent or false", () => {
+    expect(loadConfig(base)).toMatchObject({ introspect: false, schemaOut: undefined, introspectForce: false });
+  });
+  it("turns on with SCHEMA_INTROSPECT=true in any case, and reads the out path and force flag", () => {
+    expect(loadConfig({ ...base, SCHEMA_INTROSPECT: "TRUE", SCHEMA_OUT: "/app/schema.graphql", SCHEMA_INTROSPECT_FORCE: "true" })).toMatchObject({
+      introspect: true, schemaOut: "/app/schema.graphql", introspectForce: true,
+    });
+  });
+  it("forces seeding off under introspection even with SEED=true (the built-in model has a seed)", () => {
+    expect(loadConfig({ ...base, SCHEMA_INTROSPECT: "true", SEED: "true" }).seed).toBe(false);
+  });
+  it("forces the counts refresh off under introspection even with REFRESH_COUNTS=true", () => {
+    expect(loadConfig({ ...base, SCHEMA_INTROSPECT: "true", REFRESH_COUNTS: "true" }).refreshCounts).toBe(false);
+  });
+  it("leaves seeding and counts on without introspection, as before", () => {
+    expect(loadConfig(base)).toMatchObject({ seed: true, refreshCounts: true });
+  });
+});

@@ -1,6 +1,7 @@
 // Copyright (c) "Neo4j"
 // Neo4j Sweden AB [http://neo4j.com]
-import { readFile } from "node:fs/promises";
+import { existsSync } from "node:fs";
+import { readFile, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { Neo4jGraphQL } from "@neo4j/graphql";
 import neo4j from "neo4j-driver";
@@ -8,6 +9,7 @@ import { createYoga } from "graphql-yoga";
 import { loadConfig } from "./config.js";
 import { refreshCounts } from "./counts.js";
 import { addReadOnly } from "./readOnly.js";
+import { decideSchemaSource, introspectSchema } from "./introspect.js";
 import { useRefreshCounts } from "./refreshCountsPlugin.js";
 import { runSetupCypher, seedIfNeeded } from "./seed.js";
 
@@ -32,8 +34,32 @@ if (config.setupCypherPaths.length > 0) {
   console.log(`Ran ${n} setup statement(s)`);
 }
 
-const baseTypeDefs = (await Promise.all([config.schemaPath, ...config.schemaExtraPaths].map((p) => readFile(p, "utf8")))).join("\n");
+// The schema comes from a file (SCHEMA_PATH), a saved introspected schema, or a fresh introspection of the graph.
+const source = decideSchemaSource({
+  introspect: config.introspect,
+  savedExists: config.schemaOut ? existsSync(config.schemaOut) : false,
+  force: config.introspectForce,
+});
+const base = source.kind === "file"
+  ? await readFile(config.schemaPath, "utf8")
+  : source.kind === "saved"
+    ? await readFile(config.schemaOut!, "utf8")
+    : await introspectSchema(driver, config.neo4jDatabase);
+if (source.kind === "saved") console.log(`Using saved introspected schema at ${config.schemaOut}`);
+if (source.kind === "introspect") {
+  if (config.schemaOut) {
+    await writeFile(config.schemaOut, base.endsWith("\n") ? base : `${base}\n`);
+    console.log(`Introspected schema from Neo4j (saved to ${config.schemaOut})`);
+  } else {
+    console.log("Introspected schema from Neo4j");
+  }
+}
+// A graph we introspect is not one we built, so seeding and the counts refresh are off; say so if they were set.
+if (config.introspect && (process.env.SEED !== undefined || process.env.REFRESH_COUNTS !== undefined)) {
+  console.log("SEED/REFRESH_COUNTS are ignored while introspecting");
+}
 // READ_ONLY=true: no create, update or delete mutations are generated, for any node type
+const baseTypeDefs = [base, ...(await Promise.all(config.schemaExtraPaths.map((p) => readFile(p, "utf8"))))].join("\n");
 const typeDefs = config.readOnly ? addReadOnly(baseTypeDefs) : baseTypeDefs;
 if (config.readOnly) console.log("Read-only: no mutations are generated");
 const neo4jGraphQL = new Neo4jGraphQL({

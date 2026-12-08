@@ -12,7 +12,7 @@ Applies to grandstack-server v0.7.1 (`@neo4j/graphql` 7.6.4, `graphql` 16.14, No
 | `src/config.ts` | Reads and validates environment variables ([configuration](configuration.md)). |
 | `src/seed.ts` | Loads the seed Cypher file when needed ([seeding](seeding.md)). |
 | `src/counts.ts`, `src/refreshCountsPlugin.ts` | Keeps stored film counts correct after mutations ([mutations](mutations.md#stored-counts-are-refreshed-after-every-mutation)). |
-| `schema/schema.graphql` | **The API.** Your types, fields and relationships ([schema guide](schema-guide.md)). |
+| `schema/schema.graphql` | **The API** (the built-in Movies schema). Your types, fields and relationships ([schema guide](schema-guide.md)). It may instead be a full path (`SCHEMA_PATH`) or generated from the graph ([configuration](configuration.md#introspect-an-existing-graph)). |
 | `seed/movies.cypher` | Sample data (152 films, 464 people). |
 | `tooling/neo4j-directives.graphql` | Stub declarations of Neo4j directives so lint and breaking-change tools can read the schema. |
 | `scripts/` | `schema-check.sh` (breaking changes), `generate-schema-docs.mjs`, `check-links.mjs`. |
@@ -27,7 +27,7 @@ Applies to grandstack-server v0.7.1 (`@neo4j/graphql` 7.6.4, `graphql` 16.14, No
 2. **Create the Neo4j driver** and call `verifyConnectivity`. This fails immediately if Neo4j is unreachable or the credentials are wrong.
 3. **Seed** (unless `SEED=false` or the model has no seed): decide whether to load the model's seed, `seed/movies.cypher` for Movies ([rules](seeding.md)).
 4. **Run setup Cypher**: the model's `setup.cypher` first, then `SETUP_CYPHER_PATHS`, if set (idempotent constraints, indexes and data fix-ups, run at every start, after the seed so it also applies to freshly loaded data).
-5. **Read the schema**: the file at `SCHEMA_PATH` plus any `SCHEMA_EXTRA_PATHS`, joined (with `@mutation(operations: [])` added to every node type when `READ_ONLY=true`), and build the executable schema with `new Neo4jGraphQL({ typeDefs, driver, features }).getSchema()`. If the `AUTH_*` variables are set, `features.authorization` is a remote JWKS with issuer and audience checks. With `FEDERATION=true` it calls `getSubgraphSchema()` instead, which needs a federation `@link` in the schema. Schema errors, for example a missing `@node`, surface here.
+5. **Build the schema**: the type definitions come from a file at `SCHEMA_PATH`, from a saved introspected schema (`SCHEMA_OUT`), or from a fresh introspection of the graph (`SCHEMA_INTROSPECT=true`, via `@neo4j/introspector`); any `SCHEMA_EXTRA_PATHS` are appended (with `@mutation(operations: [])` added to every node type when `READ_ONLY=true`), and the executable schema is built with `new Neo4jGraphQL({ typeDefs, driver, features }).getSchema()`. If the `AUTH_*` variables are set, `features.authorization` is a remote JWKS with issuer and audience checks. With `FEDERATION=true` it calls `getSubgraphSchema()` instead, which needs a federation `@link` in the schema. Schema errors, for example a missing `@node`, surface here.
 6. **Create the Yoga server** with CORS, the counts plugin (if `REFRESH_COUNTS` is not `false`) and the per-request context below.
 7. **Listen** on `PORT`. The GraphQL endpoint is `/graphql`; opening it in a browser shows GraphiQL.
 8. On `SIGINT` or `SIGTERM` it closes the HTTP server and the driver.
@@ -42,7 +42,7 @@ Applies to grandstack-server v0.7.1 (`@neo4j/graphql` 7.6.4, `graphql` 16.14, No
 2. **Connect.** Create the driver and call `verifyConnectivity`; an unreachable Neo4j or a wrong password exits here.
 3. **Seed.** Unless `SEED=false`, decide whether to load the seed file (see the seed decision in [seeding](seeding.md)).
 4. **Setup Cypher.** Run the files in `SETUP_CYPHER_PATHS` on every start, after the seed (idempotent constraints, indexes and data fix-ups).
-5. **Build the schema.** The base schema file plus `SCHEMA_EXTRA_PATHS`; with the `AUTH_*` variables set, tokens are verified against the JWKS. Schema mistakes (for example a missing `@node`) surface here.
+5. **Build the schema.** The type definitions come from a file (`SCHEMA_PATH`), a saved introspected schema, or a fresh introspection of the graph; plus `SCHEMA_EXTRA_PATHS`. With the `AUTH_*` variables set, tokens are verified against the JWKS. Schema mistakes (for example a missing `@node`) surface here.
 6. **Create Yoga.** CORS, the counts plugin (unless `REFRESH_COUNTS=false`) and the per-request context.
 7. **Listen.** On `PORT` (default 4000); GraphiQL is at `/graphql`.
 8. **Shut down.** On `SIGINT` or `SIGTERM` close the HTTP server and the driver.
@@ -77,5 +77,6 @@ Other keys exist but are not set. `jwt` supplies an already-decoded token payloa
 - Community Neo4j supports one database, which is why the default is `neo4j`.
 - `graphql` must stay on 16.x, because `@neo4j/graphql` 7.6.4 declares it as a peer dependency (graphql 17 is newer but not supported).
 - **Authentication is off by default.** With no `AUTH_*` variables anyone who can reach the endpoint can read and write everything. Turn it on as described in [configuration](configuration.md#authentication-and-extra-schema).
+- **Introspection is a one-time step.** Generating the schema from the graph (`SCHEMA_INTROSPECT=true`) scans it, so it is slow on a large graph; save it with `SCHEMA_OUT` and reuse it on later starts ([configuration](configuration.md#introspect-an-existing-graph)).
 
 Next: [schema guide](schema-guide.md), [mutations](mutations.md), [recipes](recipes.md).
