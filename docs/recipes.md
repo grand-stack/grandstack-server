@@ -53,6 +53,39 @@ A model is a folder you mount, so the same image can serve a different schema (s
 
 For a second, read-only copy of the same API, run another server with the same files and `READ_ONLY=true`.
 
+## Introspect an existing graph
+
+You have a Neo4j graph and no schema file. Let the server generate the schema from the graph, save it, and reuse it.
+
+1. Build the image (`docker build -t grandstack-server:local .`) and run it with `SCHEMA_INTROSPECT=true`, saving the result to a mounted path:
+   ```sh
+   docker run --rm -p 4000:4000 \
+     -e NEO4J_URI=bolt://host.docker.internal:7687 -e NEO4J_PASSWORD=secret \
+     -e SCHEMA_INTROSPECT=true -e SCHEMA_OUT=/app/schema.graphql \
+     -v "$PWD/generated-schema.graphql:/app/schema.graphql" \
+     grandstack-server:local
+   ```
+2. The first start introspects the graph (slow on a large graph, because it scans it), writes `generated-schema.graphql`, and serves it. The log says `Introspected schema from Neo4j (saved to /app/schema.graphql)`.
+3. The next start finds the saved file and reuses it (`Using saved introspected schema at ...`), so it does not introspect again. Set `SCHEMA_INTROSPECT_FORCE=true` to re-introspect and overwrite it.
+4. Review `generated-schema.graphql`: mixed-type properties are dropped and there are no descriptions, so it is a starting point. Edit it, then point `SCHEMA_PATH` at it for a hand-tuned schema.
+5. Check: a query against one of your types works, and the Movies data is not there. Seeding and the counts refresh are off while introspecting, so your data is left as it is.
+
+## Point at your own schema by full path
+
+You have a `.graphql` schema file (for example one the Neo4j Toolbox generated). Point the server at it by its full path, mounted into the image:
+
+```sh
+docker run --rm -p 4000:4000 \
+  -e NEO4J_URI=bolt://host.docker.internal:7687 -e NEO4J_PASSWORD=secret \
+  -e SCHEMA_PATH=/app/my-schema.graphql -e REFRESH_COUNTS=false \
+  -v "$PWD/my-schema.graphql:/app/my-schema.graphql:ro" \
+  grandstack-server:local
+```
+
+- `SCHEMA_PATH` may be any full path, not just the model's default (`schema/schema.graphql`).
+- Set `REFRESH_COUNTS=false` unless your schema has `Person` counts, and `SEED=false` unless you want the Movies sample data loaded into your database.
+- Check with a query against one of your types.
+
 ## Add a server plugin
 
 Plugins wrap execution. `src/refreshCountsPlugin.ts` is a complete example: it uses `onExecute` with `setExecuteFn` to run code after a mutation. Add yours to the `plugins` array in `src/index.ts`, and write unit tests with fakes like `test/refreshCountsPlugin.test.ts`.

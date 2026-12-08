@@ -14,6 +14,12 @@ export interface Config {
   neo4jDatabase: string;
   neo4jAddCypherVersionPrefix: boolean;
   schemaPath: string;
+  /** Generate the schema from the live graph with @neo4j/introspector instead of reading `schemaPath`. */
+  introspect: boolean;
+  /** Full path to write the generated schema to; also the source reused on a later start when it exists. */
+  schemaOut?: string;
+  /** Re-introspect and overwrite `schemaOut` even when it already exists. */
+  introspectForce: boolean;
   /** Absent when the model has no sample data, in which case `seed` is false. */
   seedPath?: string;
   seed: boolean;
@@ -58,8 +64,13 @@ export function loadConfig(env: Env = process.env, io: ModelIo = realModelIo): C
   if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(label)) {
     throw new Error(`SEED_PROBE_LABEL must be a plain Neo4j label (letters, digits, underscore), got "${label}"`);
   }
+  const introspect = (env.SCHEMA_INTROSPECT ?? "false").toLowerCase() === "true";
+  const introspectForce = (env.SCHEMA_INTROSPECT_FORCE ?? "false").toLowerCase() === "true";
+  const schemaOut = env.SCHEMA_OUT;
   const seedPath = env.SEED_PATH ?? model.seedPath;
-  const seed = env.SEED === undefined ? seedPath !== undefined : env.SEED.toLowerCase() !== "false";
+  // A graph we introspect is not one we built, so seeding and the counts refresh do not apply: they are
+  // forced off and ignored even when SEED / REFRESH_COUNTS are set.
+  const seed = introspect ? false : (env.SEED === undefined ? seedPath !== undefined : env.SEED.toLowerCase() !== "false");
   if (seed && seedPath === undefined) throw new Error(`SEED is on but MODEL "${model.name}" has no seed.cypher and SEED_PATH is not set`);
   return {
     model: model.name,
@@ -71,10 +82,13 @@ export function loadConfig(env: Env = process.env, io: ModelIo = realModelIo): C
     neo4jDatabase: env.NEO4J_DATABASE ?? "neo4j",
     neo4jAddCypherVersionPrefix: (env.NEO4J_CYPHER_VERSION_PREFIX ?? "false").toLowerCase() === "true",
     schemaPath: env.SCHEMA_PATH ?? model.schemaPath,
+    introspect,
+    schemaOut,
+    introspectForce,
     seedPath,
     seed,
     seedProbeLabel: label,
-    refreshCounts: env.REFRESH_COUNTS === undefined ? model.refreshCounts : env.REFRESH_COUNTS.toLowerCase() !== "false",
+    refreshCounts: introspect ? false : (env.REFRESH_COUNTS === undefined ? model.refreshCounts : env.REFRESH_COUNTS.toLowerCase() !== "false"),
     federation: (env.FEDERATION ?? "false").toLowerCase() === "true",
     port,
     corsOrigin: env.CORS_ORIGIN ?? "http://localhost:3000",
