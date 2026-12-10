@@ -22,7 +22,7 @@
     "neo4j-driver": "6.3.2"
   },
   "devDependencies": {
-    "@graphql-eslint/eslint-plugin": "4.4.2",
+    "@graphql-eslint/eslint-plugin": "5.0.0",
     "@graphql-inspector/cli": "7.0.10",
     "@types/node": "26.6.11",
     "eslint": "10.16.0",
